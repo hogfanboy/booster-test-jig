@@ -24,8 +24,10 @@ Simple PCB V1 (90 x 70 mm, all through-hole): order 5 boards, then bring up the 
   Pins: BUZZER GPIO3, BTN_DOWN GPIO4, BTN_UP GPIO7, BTN_OK GPIO10, VOUT_SENSE GPIO0 (x11), VBAT_SENSE GPIO1 (x2),
   OLED SDA 5 / SCL 6. GitHub Action compiles it on every push. Not yet run on hardware.
 
-- Board assembled and on USB (2026-12-06): the ESP32-C3 shows up as COM16. Firmware v1.1.0 uploaded and talking.
+- Board assembled and on USB (2026-12-06): the ESP32-C3 shows up as COM16. Firmware uploaded and talking.
   OLED turned 180 degrees (U8G2_R2) because it was upside down. Serial command link added (`SerialLink.h`, table in firmware/README.md).
+- Firmware 1.2.0 (2026-12-06): display redesigned for readability after Hog misread `T5.0` as 15 V. One job per screen:
+  big live voltage + tuning bar, UP/DOWN first press shows the target (big), OK shows info. Uploaded; screens checked with `SHOT`.
 - PC app "Jig Studio" (`docs/index.html`, Chrome/Edge Web Serial): live gauge and trace, batch runs with pass/fail, reports
   (CSV/JSON/print with labels), calibration wizard, console, demo mode. Tested in demo mode; not yet on the real jig.
 
