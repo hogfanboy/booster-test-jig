@@ -9,4 +9,7 @@ ESP32's built-in OLED. Three buttons set a target voltage.
 - Two pogo-pin stations (R125-4S sleeves + P125-E2 probes): MT3608 and SX1308
 - All through-hole, 90 x 70 mm, four corner holes for a 3D-printed case
 
+**PC app:** [Jig Studio](docs/README.md) shows the voltage live, runs batches with pass/fail, and prints reports.
+Open `docs/index.html` in Chrome or Edge.
+
 Spec and verified details: [PROJECT-NOTES.md](PROJECT-NOTES.md). Status: [PROGRESS.md](PROGRESS.md).
