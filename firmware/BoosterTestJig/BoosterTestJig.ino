@@ -7,6 +7,7 @@
 //   - The bottom line says how far off you are and which way to turn the pot.
 //   - Beeps once when the output lands on the target.
 //   - Hold OK for 2 seconds to calibrate against a multimeter.
+//   - Talks to the PC app (Jig Studio) over USB: see SerialLink.h for the commands.
 //
 // Board: MakerGO ESP32 C3 SuperMini (esp32:esp32:makergo_c3_supermini)
 // Library: U8g2 (install it from the Arduino Library Manager)
@@ -15,6 +16,9 @@
 #include <U8g2lib.h>
 #include <Preferences.h>
 #include "Button.h"   // button debounce and hold-to-repeat
+#include "SerialLink.h"  // commands from the PC app (Jig Studio)
+
+const char *FW_VERSION = "1.1.0";
 
 // ---------- Pins (from the PCB, PROGRESS.md) ----------
 const int PIN_VOUT_SENSE = 0;   // module output through 100k / 10k divider
@@ -38,7 +42,8 @@ const float NO_MODULE_V  = 0.5f;    // below this: no module on the pins
 const float LOW_BATT_V   = 3.4f;    // battery warning
 const int   ADC_MAX_MV   = 2800;    // ADC reading above this is out of range
 
-U8G2_SSD1306_72X40_ER_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, PIN_OLED_SCL, PIN_OLED_SDA);
+U8G2_SSD1306_72X40_ER_F_HW_I2C oled(U8G2_R2,   // R2 = turned 180 deg: USB edge away from you
+                                     U8X8_PIN_NONE, PIN_OLED_SCL, PIN_OLED_SDA);
 Preferences prefs;
 
 float target   = 5.0f;   // V, loaded from flash
@@ -48,6 +53,13 @@ float vbat     = 0.0f;   // filtered battery voltage
 float voutRaw  = 0.0f;   // filtered, uncalibrated output voltage
 bool  overRange = false;
 bool  onTarget  = false;
+
+int   mvOutLast = 0;    // last ADC readings in millivolts (for the PC app)
+int   mvBatLast = 0;
+bool  present   = false; // a module is on the pins
+
+unsigned long statusEvery = 500;  // ms between status lines, 0 = off
+LineReader serialIn;
 
 enum Mode { MODE_RUN, MODE_CAL };
 Mode mode = MODE_RUN;
@@ -70,6 +82,8 @@ int readMilliVolts(int pin) {
 void measure() {
   int mvOut = readMilliVolts(PIN_VOUT_SENSE);
   int mvBat = readMilliVolts(PIN_VBAT_SENSE);
+  mvOutLast = mvOut;
+  mvBatLast = mvBat;
   overRange = mvOut > ADC_MAX_MV;
 
   float newRaw = mvOut / 1000.0f * VOUT_RATIO;
@@ -158,6 +172,73 @@ void drawCal() {
   drawCentered(39, "MATCH METER");
 }
 
+// ---------- Talking to the PC ----------
+void sendStatus() {
+  Serial.printf("{\"s\":1,\"ms\":%lu,\"vout\":%.3f,\"raw\":%.3f,\"vbat\":%.3f,\"target\":%.2f,"
+                "\"cal\":%.4f,\"mvOut\":%d,\"mvBat\":%d,\"present\":%d,\"on\":%d,\"over\":%d,\"mode\":\"%s\"}\n",
+                millis(), vout, voutRaw, vbat, target, calVout, mvOutLast, mvBatLast,
+                present ? 1 : 0, onTarget ? 1 : 0, overRange ? 1 : 0, mode == MODE_RUN ? "run" : "cal");
+}
+
+void sendEvent(const char *ev, const char *extra = "") {
+  Serial.printf("{\"ev\":\"%s\",\"ms\":%lu,\"vout\":%.3f%s}\n", ev, millis(), vout, extra);
+}
+
+void sendInfo() {
+  Serial.printf("{\"ok\":\"INFO\",\"fw\":\"BoosterTestJig\",\"ver\":\"%s\",\"board\":\"ESP32-C3 SuperMini\","
+                "\"vmax\":%.1f,\"tmin\":%.1f,\"tmax\":%.1f,\"tol\":%.3f,\"noModule\":%.2f,\"lowBatt\":%.2f,"
+                "\"ratio\":%.2f,\"rate\":%lu}\n",
+                FW_VERSION, ADC_MAX_MV / 1000.0f * VOUT_RATIO, TARGET_MIN, TARGET_MAX, TOLERANCE,
+                NO_MODULE_V, LOW_BATT_V, VOUT_RATIO, statusEvery);
+}
+
+void handleCommand(char *line) {
+  char *cmd = strtok(line, " \t");
+  if (!cmd) return;
+  for (char *c = cmd; *c; c++) *c = toupper(*c);
+  char *a1 = strtok(nullptr, " \t");
+  char *a2 = strtok(nullptr, " \t");
+
+  if (!strcmp(cmd, "PING")) {
+    Serial.println("{\"ok\":\"PING\"}");
+  } else if (!strcmp(cmd, "INFO")) {
+    sendInfo();
+  } else if (!strcmp(cmd, "STATUS")) {
+    sendStatus();
+  } else if (!strcmp(cmd, "RATE") && a1) {
+    long ms = atol(a1);
+    if (ms != 0 && (ms < 20 || ms > 5000)) { Serial.println("{\"err\":\"RATE 20-5000 or 0\"}"); return; }
+    statusEvery = ms;
+    Serial.printf("{\"ok\":\"RATE\",\"rate\":%ld}\n", ms);
+  } else if (!strcmp(cmd, "TARGET") && a1) {
+    float v = atof(a1);
+    if (v < TARGET_MIN || v > TARGET_MAX) { Serial.println("{\"err\":\"TARGET out of range\"}"); return; }
+    target = roundf(v * 100.0f) / 100.0f;
+    onTarget = false;
+    Serial.printf("{\"ok\":\"TARGET\",\"target\":%.2f}\n", target);
+  } else if (!strcmp(cmd, "SAVE")) {
+    prefs.putFloat("target", target);
+    Serial.printf("{\"ok\":\"SAVE\",\"target\":%.2f}\n", target);
+  } else if (!strcmp(cmd, "CAL") && a1) {
+    float f = atof(a1);
+    if (f < 0.8f || f > 1.2f) { Serial.println("{\"err\":\"CAL must be 0.8-1.2\"}"); return; }
+    calVout = f;
+    prefs.putFloat("calVout", calVout);
+    Serial.printf("{\"ok\":\"CAL\",\"cal\":%.4f}\n", calVout);
+  } else if (!strcmp(cmd, "CALRESET")) {
+    calVout = 1.0f;
+    prefs.putFloat("calVout", calVout);
+    Serial.println("{\"ok\":\"CALRESET\",\"cal\":1.0000}");
+  } else if (!strcmp(cmd, "BEEP")) {
+    int hz = a1 ? constrain(atoi(a1), 100, 8000) : 2000;
+    int ms = a2 ? constrain(atoi(a2), 10, 1000) : 100;
+    beep(hz, ms);
+    Serial.println("{\"ok\":\"BEEP\"}");
+  } else {
+    Serial.printf("{\"err\":\"unknown command %s\"}\n", cmd);
+  }
+}
+
 // ---------- Setup and loop ----------
 void setup() {
   pinMode(PIN_BUZZER, OUTPUT);
@@ -179,6 +260,7 @@ void setup() {
   oled.setContrast(255);
 
   beep(2000, 60);
+  sendInfo();
 }
 
 void loop() {
@@ -189,6 +271,19 @@ void loop() {
 
   measure();
 
+  while (serialIn.poll()) handleCommand(serialIn.buf);
+
+  if (upP) sendEvent("btn", ",\"b\":\"up\"");
+  if (dnP) sendEvent("btn", ",\"b\":\"down\"");
+  if (okP) sendEvent("btn", ",\"b\":\"ok\"");
+
+  // Module placed / removed (with hysteresis so it doesn't flicker at the threshold).
+  bool nowPresent = present ? voutRaw >= NO_MODULE_V * 0.8f : voutRaw >= NO_MODULE_V;
+  if (nowPresent != present) {
+    present = nowPresent;
+    sendEvent(present ? "placed" : "removed");
+  }
+
   // OK held for 2 seconds: enter calibration (or, in calibration, reset it).
   bool okLong = false;
   if (btnOk.down && !btnOk.longFired && millis() - btnOk.pressedAt > 2000) {
@@ -198,29 +293,36 @@ void loop() {
   bool okShort = okR && !btnOk.longFired;
 
   if (mode == MODE_RUN) {
-    if (repeatStep(btnUp, upP))   target += stepSize(btnUp, 0.1f, 0.5f);
-    if (repeatStep(btnDown, dnP)) target -= stepSize(btnDown, 0.1f, 0.5f);
-    target = constrain(target, TARGET_MIN, TARGET_MAX);
-    target = roundf(target * 10.0f) / 10.0f;   // keep it on a 0.1 V grid
+    bool stepUp = repeatStep(btnUp, upP), stepDn = repeatStep(btnDown, dnP);
+    if (stepUp) target += stepSize(btnUp, 0.1f, 0.5f);
+    if (stepDn) target -= stepSize(btnDown, 0.1f, 0.5f);
+    if (stepUp || stepDn) {
+      target = constrain(target, TARGET_MIN, TARGET_MAX);
+      target = roundf(target * 10.0f) / 10.0f;   // buttons keep it on a 0.1 V grid (the PC can set 0.01 V)
+    }
 
     if (okShort) {
       prefs.putFloat("target", target);
       beep(2500, 80);
+      sendEvent("save", "");
     }
     if (okLong) {
       mode = MODE_CAL;
       calWork = calVout;
+      sendEvent("calmode");
       beep(1500, 150);
     }
 
     // On-target beep, with a little hysteresis so it doesn't chatter.
-    bool present = vout >= NO_MODULE_V && !overRange;
+    bool inRange = present && !overRange;
     float err = fabsf(target - vout);
-    if (!onTarget && present && err <= TOLERANCE) {
+    if (!onTarget && inRange && err <= TOLERANCE) {
       onTarget = true;
       beep(3000, 120);
-    } else if (onTarget && (!present || err > TOLERANCE * 2)) {
+      sendEvent("ontarget");
+    } else if (onTarget && (!inRange || err > TOLERANCE * 2)) {
       onTarget = false;
+      sendEvent("offtarget");
     }
   } else {  // MODE_CAL
     // Each step moves the shown voltage by 0.01 V (0.1 V when held), so it follows the pot live.
@@ -234,6 +336,7 @@ void loop() {
       if (f >= 0.8f && f <= 1.2f) {
         calVout = f;
         prefs.putFloat("calVout", calVout);
+        sendEvent("cal", "");
         beep(2500, 80);
         delay(100);
         beep(3000, 80);
@@ -258,10 +361,9 @@ void loop() {
   oled.sendBuffer();
 
   static unsigned long lastPrint = 0;
-  if (millis() - lastPrint > 500) {
+  if (statusEvery && millis() - lastPrint >= statusEvery) {
     lastPrint = millis();
-    Serial.printf("vout=%.3f raw=%.3f vbat=%.2f target=%.2f cal=%.4f\n",
-                  vout, voutRaw, vbat, target, calVout);
+    sendStatus();
   }
 
   delay(20);

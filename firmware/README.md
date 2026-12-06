@@ -42,5 +42,22 @@ $CLI compile --fqbn esp32:esp32:makergo_c3_supermini firmware/BoosterTestJig
 $CLI upload  --fqbn esp32:esp32:makergo_c3_supermini -p COM5 firmware/BoosterTestJig   # your COM port
 ```
 
-## Serial Monitor (115200 baud)
-Prints `vout`, `raw` (before calibration), `vbat`, `target` and `cal` twice a second. Handy for checking the dividers.
+## Serial link (115200 baud)
+The jig prints one JSON line twice a second, for example
+`{"s":1,"ms":6120,"vout":12.004,"raw":11.950,"vbat":3.91,"target":12.00,"cal":1.0045,"mvOut":1086,"mvBat":1955,"present":1,"on":1,"over":0,"mode":"run"}`,
+plus event lines such as `{"ev":"ontarget",...}`, `{"ev":"placed",...}` and `{"ev":"btn","b":"ok",...}`.
+
+It also takes text commands, one per line. The PC app ([Jig Studio](../docs/README.md)) uses these, and you can type them
+into the Arduino Serial Monitor too:
+
+| Command | What it does |
+|---|---|
+| `PING` | Replies `{"ok":"PING"}` |
+| `INFO` | Firmware name, version and limits |
+| `RATE 100` | Status line every 100 ms (20-5000), `RATE 0` stops it |
+| `STATUS` | One status line now |
+| `TARGET 12.34` | Sets the target (1-27 V, 0.01 V steps). Not saved |
+| `SAVE` | Saves the target to flash |
+| `CAL 1.0123` | Sets and saves the calibration factor (0.8-1.2) |
+| `CALRESET` | Calibration factor back to 1.000 |
+| `BEEP 2000 100` | Beeps (Hz, ms) |

@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jig Studio · Booster Test Jig</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23151a21'/><path d='M6 22 L12 10 L17 19 L21 13 L26 22' fill='none' stroke='%23ffb020' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<style>
+:root{
+  --bg:#0d1014; --panel:#151a21; --panel2:#1b212a; --line:#29313c; --text:#e8edf3; --muted:#8a96a5; --dim:#5b6573;
+  --amber:#ffb020; --cyan:#4cc9f0; --green:#3ddc84; --red:#ff5d5d; --violet:#a78bfa;
+  --mono:"Cascadia Mono","JetBrains Mono",Consolas,ui-monospace,monospace;
+  --sans:"Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans)}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover:not(:disabled){border-color:#3a4554;background:#222a35}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--amber);border-color:var(--amber);color:#1a1200;font-weight:600}
+button.primary:hover:not(:disabled){background:#ffc04d}
+button.danger{border-color:#5a2b2b;color:#ffb3b3}
+button.ghost{background:transparent}
+input,select{background:#0f1318;border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
+input:focus,select:focus{outline:2px solid #ffb02055;border-color:var(--amber)}
+label{color:var(--muted);font-size:12px;display:block;margin-bottom:4px}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid var(--line);background:#10141a;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:.2px}
+.brand small{color:var(--muted);font-weight:400}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);font-size:12px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.dot.on{background:var(--green);box-shadow:0 0 8px var(--green)}
+.dot.demo{background:var(--violet);box-shadow:0 0 8px var(--violet)}
+.spacer{flex:1}
+.batt{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.batt-icon{width:26px;height:12px;border:1.5px solid var(--muted);border-radius:3px;position:relative;padding:1px}
+.batt-icon::after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:4px;background:var(--muted);border-radius:1px}
+.batt-fill{height:100%;background:var(--green);border-radius:1px;width:0}
+
+nav.tabs{display:flex;gap:4px;padding:0 20px;border-bottom:1px solid var(--line);background:#10141a}
+nav.tabs button{background:none;border:none;border-bottom:2px solid transparent;border-radius:0;padding:10px 14px;color:var(--muted)}
+nav.tabs button.active{color:var(--text);border-bottom-color:var(--amber)}
+nav.tabs button .k{font-size:11px;color:var(--dim);margin-left:6px;font-family:var(--mono)}
+
+main{padding:18px 20px 40px;max-width:1480px;margin:0 auto}
+.view{display:none}.view.active{display:block}
+.grid{display:grid;gap:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.panel h3{margin:0 0 12px;font-size:12px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+.panel h3 .r{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400}
+
+/* Live */
+.live{grid-template-columns:minmax(380px,1.05fr) 1.6fr}
+.meter{display:flex;flex-direction:column;align-items:center}
+.gauge{width:100%;max-width:440px}
+.readout{font-family:var(--mono);font-size:64px;font-weight:600;letter-spacing:-1px;line-height:1;margin-top:-4px;text-align:center}
+.readout .u{font-size:24px;color:var(--muted);margin-left:4px}
+.hint{margin-top:10px;font-size:18px;font-weight:600;height:28px;display:flex;align-items:center;gap:8px}
+.hint.on{color:var(--green)}.hint.up{color:var(--amber)}.hint.down{color:var(--cyan)}.hint.none{color:var(--dim)}
+.subrow{display:flex;gap:22px;margin-top:12px;color:var(--muted);font-size:12px}
+.subrow b{display:block;color:var(--text);font-family:var(--mono);font-size:15px;font-weight:500}
+.chartwrap{position:relative;height:300px}
+canvas{display:block;width:100%;height:100%}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px}
+.stat{background:var(--panel2);border-radius:10px;padding:9px 11px}
+.stat span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.stat b{display:block;font-family:var(--mono);font-weight:500;font-size:17px;margin-top:2px}
+.targetbar{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.presets{display:flex;gap:6px;flex-wrap:wrap}
+.presets button{padding:6px 10px;font-family:var(--mono);font-size:13px}
+.presets button.sel{border-color:var(--amber);color:var(--amber)}
+.stable-chip{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--panel2);color:var(--dim)}
+.stable-chip.yes{background:#143323;color:var(--green)}
+
+/* Batch */
+.batch{grid-template-columns:340px 1fr}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form .full{grid-column:1/-1}
+.form input,.form select{width:100%}
+.stage{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:250px;border-radius:12px;background:var(--panel2);position:relative;overflow:hidden}
+.stage .big{font-family:var(--mono);font-size:54px;font-weight:600;line-height:1}
+.stage .lab{font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.stage .unit{font-family:var(--mono);color:var(--amber);font-size:15px;margin-bottom:6px}
+.stage .msg{margin-top:12px;font-size:16px}
+.stage.s-stable{box-shadow:inset 0 0 0 2px var(--green)}
+.stage.s-pass{background:#10301f}.stage.s-fail{background:#3a1717}
+.progress{height:6px;background:#0f1318;border-radius:99px;overflow:hidden;margin-top:14px;width:70%}
+.progress i{display:block;height:100%;width:0;background:var(--green);transition:width .1s linear}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.kpi{background:var(--panel2);border-radius:10px;padding:10px 12px}
+.kpi span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.kpi b{display:block;font-family:var(--mono);font-size:22px;font-weight:500}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:500;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.6px;padding:8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+td{padding:7px 8px;border-bottom:1px solid #1f262f;font-family:var(--mono)}
+td.t{font-family:var(--sans)}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:600;font-family:var(--sans)}
+.tag.pass{background:#143323;color:var(--green)}.tag.fail{background:#3a1717;color:var(--red)}
+.tablewrap{max-height:360px;overflow:auto}
+.keys{font-size:12px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}
+kbd{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:var(--text)}
+
+/* Reports */
+.reports{grid-template-columns:300px 1fr}
+.blist{display:flex;flex-direction:column;gap:6px;max-height:560px;overflow:auto}
+.bitem{text-align:left;padding:10px 12px;display:block;width:100%}
+.bitem.sel{border-color:var(--amber)}
+.bitem small{display:block;color:var(--muted);font-size:12px}
+.histwrap{height:200px}
+
+/* Calibrate + console */
+.cal{grid-template-columns:1fr 1fr}
+.steps{counter-reset:s;margin:0;padding:0;list-style:none}
+.steps li{counter-increment:s;padding:8px 0 8px 36px;position:relative;color:#c9d2dc}
+.steps li::before{content:counter(s);position:absolute;left:0;top:7px;width:24px;height:24px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);text-align:center;line-height:22px;font-size:12px;color:var(--amber)}
+.console{height:420px;overflow:auto;background:#0b0e12;border-radius:10px;padding:10px;font:12px/1.5 var(--mono);white-space:pre-wrap;word-break:break-all}
+.console .tx{color:var(--amber)}.console .ev{color:var(--violet)}.console .er{color:var(--red)}.console .ok{color:var(--green)}.console .st{color:#4d5967}
+.row{display:flex;gap:8px;align-items:center}
+.callout{background:#1d1a10;border:1px solid #4a3c14;color:#f3d48a;border-radius:10px;padding:10px 12px;font-size:13px}
+
+/* Demo pot */
+.demo{display:none;margin-top:14px;padding:12px;border:1px dashed #4b3d7a;border-radius:10px;background:#16132a}
+.demo.show{display:block}
+.demo input[type=range]{width:100%;accent-color:var(--violet)}
+
+/* Connect overlay */
+.empty{display:flex;flex-direction:column;align-items:center;gap:12px;padding:46px 20px;text-align:center}
+.empty h2{margin:0;font-size:22px}
+.empty p{margin:0;color:var(--muted);max-width:520px}
+
+.toast{position:fixed;right:20px;bottom:20px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;box-shadow:0 10px 30px #0008;transform:translateY(120%);transition:transform .25s;z-index:20;max-width:380px}
+.toast.show{transform:none}
+
+/* Print report */
+#print{display:none}
+@media print{
+  body{background:#fff;color:#000}
+  header,nav,main,.toast{display:none!important}
+  #print{display:block;padding:10mm;font:11pt/1.4 var(--sans);color:#000}
+  #print h1{font-size:18pt;margin:0 0 4px}
+  #print table{font-size:9.5pt}
+  #print th{background:#fff;color:#333;border-bottom:1.5px solid #000}
+  #print td{border-bottom:1px solid #ccc}
+  #print .tag.pass{background:none;color:#0a6b35}#print .tag.fail{background:none;color:#b00}
+  #print .sum{display:flex;gap:28px;margin:10px 0 14px}
+  #print .sum b{display:block;font-size:15pt}
+  #print .labels{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;margin-top:8mm;page-break-before:always}
+  #print .label{border:1px dashed #888;padding:3mm;font-family:var(--mono);font-size:9pt}
+  #print .label b{font-size:12pt}
+}
+@media (max-width:1050px){.live,.batch,.reports,.cal{grid-template-columns:1fr}.stats,.kpis{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1b212a"/><path d="M6 22 L12 10 L17 19 L21 13 L26 22" fill="none" stroke="#ffb020" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Jig Studio <small>Booster Test Jig</small>
+  </div>
+  <span class="pill" id="connPill"><span class="dot" id="connDot"></span><span id="connText">Not connected</span></span>
+  <span class="pill mono" id="fwPill" hidden></span>
+  <div class="spacer"></div>
+  <div class="batt" id="battBox" hidden title="Jig battery"><div class="batt-icon"><div class="batt-fill" id="battFill"></div></div><span id="battText">-</span></div>
+  <button id="btnDemo" class="ghost">Demo mode</button>
+  <button id="btnConnect" class="primary">Connect jig</button>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-v="live" class="active">Live<span class="k">1</span></button>
+  <button data-v="batch">Batch run<span class="k">2</span></button>
+  <button data-v="reports">Reports<span class="k">3</span></button>
+  <button data-v="cal">Calibrate<span class="k">4</span></button>
+  <button data-v="console">Console<span class="k">5</span></button>
+</nav>
+
+<main>
+  <!-- LIVE -->
+  <section class="view active" id="v-live">
+    <div class="grid live">
+      <div class="panel meter">
+        <h3 style="align-self:stretch">Output voltage <span class="r stable-chip" id="stableChip">-</span></h3>
+        <svg class="gauge" viewBox="0 0 400 250" id="gauge">
+          <defs>
+            <linearGradient id="gTrack" x1="0" x2="1"><stop offset="0" stop-color="#22303d"/><stop offset="1" stop-color="#2b3644"/></linearGradient>
+          </defs>
+          <path id="gArc" d="" fill="none" stroke="url(#gTrack)" stroke-width="18" stroke-linecap="round"/>
+          <path id="gBand" d="" fill="none" stroke="#3ddc84" stroke-opacity=".9" stroke-width="18"/>
+          <g id="gTicks"></g>
+          <line id="gNeedle" x1="200" y1="185" x2="200" y2="60" stroke="#ffb020" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="200" cy="185" r="9" fill="#ffb020"/>
+          <text id="gLo" x="58" y="246" fill="#5b6573" font-size="13" text-anchor="middle" font-family="Consolas,monospace">-</text>
+          <text id="gHi" x="342" y="246" fill="#5b6573" font-size="13" text-anchor="middle" font-family="Consolas,monospace">+</text>
+        </svg>
+        <div class="readout" id="readout">--.--<span class="u">V</span></div>
+        <div class="hint none" id="hint">Connect the jig or try Demo mode</div>
+        <div class="subrow">
+          <div>Target<b id="sTarget">-</b></div>
+          <div>Error<b id="sErr">-</b></div>
+          <div>Raw (uncal.)<b id="sRaw">-</b></div>
+          <div>Cal factor<b id="sCal">-</b></div>
+          <div>ADC<b id="sAdc">-</b></div>
+        </div>
+        <div class="demo" id="demoPot">
+          <label>Demo: virtual trimmer pot (or use <kbd>←</kbd> <kbd>→</kbd>, <kbd>M</kbd> to place / remove a module)</label>
+          <input type="range" id="potSlider" min="0" max="1000" value="380">
+          <div class="row" style="margin-top:6px"><button id="btnSimPlace">Place module</button><span class="muted" id="simType" style="font-size:12px"></span></div>
+        </div>
+      </div>
+      <div class="grid" style="align-content:start">
+        <div class="panel">
+          <h3>Trace <span class="r"><select id="winSel" style="padding:3px 8px;font-size:12px"><option value="10">10 s</option><option value="30" selected>30 s</option><option value="120">2 min</option></select></span></h3>
+          <div class="chartwrap"><canvas id="chart"></canvas></div>
+          <div class="stats">
+            <div class="stat"><span>Mean (1 s)</span><b id="stMean">-</b></div>
+            <div class="stat"><span>Ripple p-p</span><b id="stPP">-</b></div>
+            <div class="stat"><span>Noise σ</span><b id="stSd">-</b></div>
+            <div class="stat"><span>Min / Max</span><b id="stMM">-</b></div>
+            <div class="stat"><span>Samples/s</span><b id="stRate">-</b></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Target</h3>
+          <div class="targetbar">
+            <div><label>Target (V)</label><input id="tInput" type="number" step="0.01" min="1" max="27" value="5.00" style="width:110px" class="mono"></div>
+            <button id="btnSetT" disabled>Set on jig</button>
+            <button id="btnSaveT" disabled title="Store in the jig's flash so it's remembered after power off">Save to jig</button>
+            <div class="spacer"></div>
+            <div class="presets" id="presets"></div>
+          </div>
+          <div class="row" style="margin-top:12px;gap:14px">
+            <label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="optSound" checked> PC sound cues</label>
+            <button id="btnBeep" disabled>Beep jig</button>
+            <button id="btnSnap" disabled>Snapshot reading</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BATCH -->
+  <section class="view" id="v-batch">
+    <div class="grid batch">
+      <div class="panel">
+        <h3>Batch setup</h3>
+        <div class="form">
+          <div class="full"><label>Batch name</label><input id="bName" placeholder="e.g. 12V fan drivers"></div>
+          <div><label>Module</label><select id="bType"><option>MT3608</option><option>SX1308</option><option>Other</option></select></div>
+          <div><label>Quantity</label><input id="bQty" type="number" min="1" value="10" class="mono"></div>
+          <div><label>Target (V)</label><input id="bTarget" type="number" step="0.01" value="5.00" class="mono"></div>
+          <div><label>Tolerance ± (V)</label><input id="bTol" type="number" step="0.01" min="0.01" value="0.05" class="mono"></div>
+          <div><label>Max ripple p-p (V)</label><input id="bRip" type="number" step="0.01" min="0" value="0.20" class="mono"></div>
+          <div><label>Hold stable (s)</label><input id="bHold" type="number" step="0.5" min="0.5" value="1.5" class="mono"></div>
+          <div class="full"><label>Record a unit when…</label>
+            <select id="bMode"><option value="auto">it's stable on target (hands free)</option><option value="ok">I press OK on the jig or Space</option></select></div>
+          <div class="full"><label>Operator</label><input id="bOp" placeholder="optional"></div>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="primary" id="btnStart" disabled>Start batch</button>
+          <button id="btnStop" disabled>Finish</button>
+        </div>
+        <div class="keys"><span><kbd>Space</kbd> record now</span><span><kbd>F</kbd> mark dud</span><span><kbd>U</kbd> undo last</span></div>
+        <p class="muted" style="font-size:12px;margin:12px 0 0">Starting a batch sets the jig's target. The jig's own ±0.05 V beep still works, so you can tune by ear.</p>
+      </div>
+      <div class="grid" style="align-content:start">
+        <div class="stage" id="stage">
+          <div class="lab" id="stLab">No batch running</div>
+          <div class="unit" id="stUnit"></div>
+          <div class="big" id="stBig">--.--</div>
+          <div class="msg" id="stMsg">Set up a batch on the left, then press Start.</div>
+          <div class="progress"><i id="stProg"></i></div>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><span>Done</span><b id="kDone">0/0</b></div>
+          <div class="kpi"><span>Yield</span><b id="kYield">-</b></div>
+          <div class="kpi"><span>Avg tune time</span><b id="kTune">-</b></div>
+          <div class="kpi"><span>Rate</span><b id="kRate">-</b></div>
+          <div class="kpi"><span>Mean error</span><b id="kErr">-</b></div>
+        </div>
+        <div class="panel">
+          <h3>Units <span class="r muted" id="bLabel"></span></h3>
+          <div class="tablewrap"><table id="bTable"><thead><tr><th>#</th><th>Unit</th><th>Time</th><th>Vout</th><th>Error</th><th>Ripple</th><th>Tune</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- REPORTS -->
+  <section class="view" id="v-reports">
+    <div class="grid reports">
+      <div class="panel">
+        <h3>Batches <span class="r"><button class="ghost" id="btnImport" style="padding:3px 8px;font-size:12px">Import</button></span></h3>
+        <div class="blist" id="bList"></div>
+        <input type="file" id="fileIn" accept=".json" hidden>
+      </div>
+      <div class="panel" id="repPanel">
+        <div class="empty" id="repEmpty"><h2>No batches yet</h2><p>Run a batch and it shows up here with its yield, error spread, and every unit. You can print or export it.</p></div>
+        <div id="repBody" hidden>
+          <div class="row" style="flex-wrap:wrap">
+            <div><div style="font-size:20px;font-weight:650" id="rTitle"></div><div class="muted" id="rSub"></div></div>
+            <div class="spacer"></div>
+            <button id="btnPrint">Print report + labels</button>
+            <button id="btnCsv">Export CSV</button>
+            <button id="btnJson">Export JSON</button>
+            <button class="danger" id="btnDel">Delete</button>
+          </div>
+          <div class="kpis" style="margin:14px 0" id="rKpis"></div>
+          <h3 style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin:6px 0">Error distribution (final Vout − target)</h3>
+          <div class="histwrap"><canvas id="hist"></canvas></div>
+          <div class="tablewrap" style="margin-top:14px;max-height:420px"><table id="rTable"><thead><tr><th>#</th><th>Unit</th><th>Time</th><th>Vout</th><th>Error</th><th>Ripple</th><th>Noise σ</th><th>Tune</th><th>Batt</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CALIBRATE -->
+  <section class="view" id="v-cal">
+    <div class="grid cal">
+      <div class="panel">
+        <h3>Calibrate against a multimeter</h3>
+        <ol class="steps">
+          <li>Put a module on the pins and turn its pot to something like 12 V.</li>
+          <li>Hold your multimeter probes on the module's output pads.</li>
+          <li>Type what the multimeter shows below, then press <b>Apply</b>.</li>
+        </ol>
+        <div class="row" style="margin:12px 0;flex-wrap:wrap">
+          <div><label>Jig reads (raw)</label><input id="cRaw" readonly class="mono" style="width:120px"></div>
+          <div><label>Multimeter reads (V)</label><input id="cMeter" type="number" step="0.001" class="mono" style="width:140px"></div>
+          <div><label>New factor</label><input id="cFactor" readonly class="mono" style="width:110px"></div>
+        </div>
+        <div class="row">
+          <button class="primary" id="btnCalApply" disabled>Apply</button>
+          <button id="btnCalReset" disabled>Reset to 1.000</button>
+        </div>
+        <p class="muted" id="cMsg" style="font-size:13px"></p>
+        <div class="callout">The jig stores the factor in its flash. It refuses anything more than 20% off, because that means a wrong divider or a bad reading rather than normal resistor tolerance.</div>
+      </div>
+      <div class="panel">
+        <h3>Jig health</h3>
+        <table id="health"><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONSOLE -->
+  <section class="view" id="v-console">
+    <div class="panel">
+      <h3>Serial console <span class="r"><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="optStatus"> show status lines</label></span></h3>
+      <div class="console" id="console"></div>
+      <div class="row" style="margin-top:10px">
+        <input id="cmdIn" class="mono" style="flex:1" placeholder="PING · INFO · RATE 100 · TARGET 12 · SAVE · BEEP 2000 100 · CAL 1.01 · CALRESET">
+        <button id="btnSend" disabled>Send</button>
+        <button id="btnClear" class="ghost">Clear</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="print"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ======================================================================
+   Jig Studio: PC app for the Booster Test Jig (firmware 1.1+).
+   Talks to the jig with Web Serial (Chrome / Edge), or a built-in simulator.
+   ====================================================================== */
+
+const $ = s => document.querySelector(s);
+const fmt = (v, d = 2) => (v == null || isNaN(v)) ? "-" : v.toFixed(d);
+const sgn = (v, d = 3) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d);
+const now = () => performance.now();
+const STATUS_MS = 50;           // ask the jig for 20 status lines a second
+const HIST_MAX_S = 130;
+
+/* ---------------- Transport: real jig over Web Serial ---------------- */
+class SerialLink {
+  constructor(onLine, onClose) { this.onLine = onLine; this.onClose = onClose; this.port = null; }
+  get name() { return "USB"; }
+  async open() {
+    this.port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303A }] });
+    await this.port.open({ baudRate: 115200 });
+    this.writer = this.port.writable.getWriter();
+    this.alive = true;
+    this.readLoop();
+    this.port.addEventListener?.("disconnect", () => this.close());
+  }
+  async readLoop() {
+    const dec = new TextDecoder(); let buf = "";
+    try {
+      while (this.alive && this.port.readable) {
+        this.reader = this.port.readable.getReader();
+        try {
+          for (;;) {
+            const { value, done } = await this.reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            let i;
+            while ((i = buf.indexOf("\n")) >= 0) {
+              const line = buf.slice(0, i).replace(/\r$/, ""); buf = buf.slice(i + 1);
+              if (line) this.onLine(line);
+            }
+            if (buf.length > 4096) buf = "";
+          }
+        } finally { this.reader.releaseLock(); }
+      }
+    } catch (e) { console.warn(e); }
+    this.close();
+  }
+  async send(cmd) { if (this.writer) await this.writer.write(new TextEncoder().encode(cmd + "\n")); }
+  async close() {
+    if (!this.alive) return; this.alive = false;
+    try { await this.reader?.cancel(); } catch {}
+    try { this.writer?.releaseLock(); } catch {}
+    try { await this.port?.close(); } catch {}
+    this.onClose();
+  }
+}
+
+/* ---------------- Transport: simulator that speaks the same protocol ---------------- */
+class SimLink {
+  constructor(onLine, onClose) {
+    this.onLine = onLine; this.onClose = onClose;
+    this.target = 5.0; this.cal = 1.0; this.rate = 500; this.present = false; this.on = false;
+    this.pot = 0.38; this.raw = 0; this.vbat = 3.92; this.type = 0; this.t0 = now();
+  }
+  get name() { return "Demo"; }
+  async open() {
+    this.alive = true;
+    this.info();
+    this.tick = setInterval(() => this.step(), 20);
+  }
+  emit(o) { setTimeout(() => this.alive && this.onLine(JSON.stringify(o)), 2); }
+  ms() { return Math.round(now() - this.t0); }
+  // Each simulated module has its own pot curve, so batches look realistic.
+  vFromPot() {
+    const k = [1, 1.07, 0.94, 1.12, 0.97][this.type % 5];
+    return 1.25 + Math.pow(this.pot, 1.35) * 26 * k;
+  }
+  place(on) {
+    this.present = on;
+    if (on) { this.type++; this.pot = 0.12 + Math.random() * 0.5; }
+    this.emit({ ev: on ? "placed" : "removed", ms: this.ms(), vout: this.raw * this.cal });
+  }
+  step() {
+    const want = this.present ? this.vFromPot() : 0.03;
+    this.raw += (want - this.raw) * 0.35;
+    const noise = this.present ? (Math.random() - 0.5) * 0.024 + Math.sin(now() / 37) * 0.012 : (Math.random() - 0.5) * 0.004;
+    this.vout = Math.max(0, (this.raw + noise) * this.cal);
+    this.vbat = Math.max(3.3, 3.92 - (now() - this.t0) / 3.6e6 * 0.08);
+    const err = Math.abs(this.target - this.vout);
+    if (!this.on && this.present && err <= 0.05) { this.on = true; this.emit({ ev: "ontarget", ms: this.ms(), vout: this.vout }); }
+    else if (this.on && (!this.present || err > 0.1)) { this.on = false; this.emit({ ev: "offtarget", ms: this.ms(), vout: this.vout }); }
+    if (this.rate && (!this.last || now() - this.last >= this.rate)) {
+      this.last = now();
+      const raw = this.vout / this.cal, mv = Math.round(raw / 11 * 1000);
+      this.onLine(JSON.stringify({ s: 1, ms: this.ms(), vout: +this.vout.toFixed(3), raw: +raw.toFixed(3), vbat: +this.vbat.toFixed(3),
+        target: this.target, cal: this.cal, mvOut: mv, mvBat: Math.round(this.vbat / 2 * 1000), present: this.present ? 1 : 0,
+        on: this.on ? 1 : 0, over: mv > 2800 ? 1 : 0, mode: "run" }));
+    }
+  }
+  info() { this.emit({ ok: "INFO", fw: "BoosterTestJig", ver: "1.1.0-sim", board: "Simulator", vmax: 30.8, tmin: 1, tmax: 27, tol: 0.05, noModule: 0.5, lowBatt: 3.4, ratio: 11, rate: this.rate }); }
+  async send(cmd) {
+    const [c, a, b] = cmd.trim().split(/\s+/); const C = (c || "").toUpperCase();
+    const f = parseFloat(a);
+    if (C === "PING") this.emit({ ok: "PING" });
+    else if (C === "INFO") this.info();
+    else if (C === "RATE") { this.rate = +a; this.emit({ ok: "RATE", rate: this.rate }); }
+    else if (C === "TARGET") { if (f >= 1 && f <= 27) { this.target = Math.round(f * 100) / 100; this.emit({ ok: "TARGET", target: this.target }); } else this.emit({ err: "TARGET out of range" }); }
+    else if (C === "SAVE") this.emit({ ok: "SAVE", target: this.target });
+    else if (C === "CAL") { if (f >= 0.8 && f <= 1.2) { this.cal = f; this.emit({ ok: "CAL", cal: f }); } else this.emit({ err: "CAL must be 0.8-1.2" }); }
+    else if (C === "CALRESET") { this.cal = 1; this.emit({ ok: "CALRESET", cal: 1 }); }
+    else if (C === "BEEP") { Sound.beep(+a || 2000, +b || 100); this.emit({ ok: "BEEP" }); }
+    else if (C === "STATUS") this.last = 0;
+    else this.emit({ err: "unknown command " + C });
+  }
+  async close() { if (!this.alive) return; this.alive = false; clearInterval(this.tick); this.onClose(); }
+}
+
+/* ---------------- Sound ---------------- */
+const Sound = {
+  ctx: null,
+  beep(hz = 1800, ms = 90, vol = 0.06) {
+    if (!$("#optSound").checked) return;
+    try {
+      this.ctx ??= new AudioContext();
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = this.ctx.currentTime;
+      o.frequency.value = hz; o.type = "sine"; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+      o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + ms / 1000);
+    } catch {}
+  },
+  pass() { this.beep(1568, 90); setTimeout(() => this.beep(2093, 140), 110); },
+  fail() { this.beep(330, 300, 0.08); },
+};
+
+/* ---------------- App state ---------------- */
+const S = {
+  link: null, info: null, st: null,
+  hist: [],             // {t (ms, PC clock), v}
+  lastLineAt: 0, lineTimes: [],
+  batch: null,          // running batch
+  batches: JSON.parse(localStorage.getItem("jig.batches") || "[]"),
+  selBatch: null,
+  unit: { state: "idle" },
+};
+const saveBatches = () => localStorage.setItem("jig.batches", JSON.stringify(S.batches));
+
+function toast(msg, ms = 2600) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), ms); }
+
+/* ---------------- Connection ---------------- */
+async function connect(demo) {
+  if (S.link) { await S.link.close(); if (!demo) return; }
+  if (!demo && !("serial" in navigator)) { toast("This browser has no Web Serial. Open the page in Chrome or Edge, or try Demo mode.", 5000); return; }
+  const L = demo ? SimLink : SerialLink;
+  const link = new L(onLine, onClosed);
+  try { await link.open(); } catch (e) { if (e.name !== "NotFoundError") toast("Couldn't open the port: " + e.message, 5000); return; }
+  S.link = link; S.hist = []; S.info = null;
+  setConnUi();
+  logc("connected (" + link.name + ")", "ok");
+  // The ESP32-C3 may reset when the port opens, so ask again until it answers.
+  const hello = async () => { for (let i = 0; i < 8 && S.link === link && !S.info; i++) { await link.send("INFO"); await new Promise(r => setTimeout(r, 600)); } };
+  await hello();
+  if (S.link === link) link.send("RATE " + STATUS_MS);
+}
+function onClosed() {
+  logc("disconnected", "er");
+  S.link = null; S.info = null; S.st = null;
+  if (S.batch) toast("Jig disconnected. The batch is paused; reconnect to carry on.", 5000);
+  setConnUi(); render();
+}
+function setConnUi() {
+  const on = !!S.link, demo = S.link?.name === "Demo";
+  $("#connDot").className = "dot" + (on ? (demo ? " demo" : " on") : "");
+  $("#connText").textContent = on ? (demo ? "Demo jig" : "Jig connected") : "Not connected";
+  $("#btnConnect").textContent = on && !demo ? "Disconnect" : "Connect jig";
+  $("#btnDemo").textContent = demo ? "Exit demo" : "Demo mode";
+  $("#demoPot").classList.toggle("show", demo);
+  for (const id of ["#btnSetT", "#btnSaveT", "#btnBeep", "#btnSnap", "#btnSend", "#btnCalReset", "#btnStart"]) $(id).disabled = !on;
+  if (!on) $("#btnStart").disabled = true;
+  $("#btnStart").disabled = !on || !!S.batch;
+  $("#fwPill").hidden = !S.info; $("#battBox").hidden = !on;
+}
+
+/* ---------------- Incoming lines ---------------- */
+function onLine(line) {
+  let m; try { m = JSON.parse(line); } catch { logc(line, "st"); return; }
+  if (m.s) {
+    S.st = m; const t = now();
+    S.hist.push({ t, v: m.vout });
+    while (S.hist.length && t - S.hist[0].t > HIST_MAX_S * 1000) S.hist.shift();
+    S.lineTimes.push(t); while (S.lineTimes.length && t - S.lineTimes[0] > 1000) S.lineTimes.shift();
+    if ($("#optStatus").checked) logc(line, "st");
+    batchTick();
+    return;
+  }
+  if (m.ok === "INFO") { S.info = m; $("#fwPill").textContent = `${m.fw} v${m.ver}`; $("#fwPill").hidden = false; }
+  if (m.ev) { logc(line, "ev"); onEvent(m); return; }
+  logc(line, m.err ? "er" : "ok");
+  if (m.err) toast("Jig says: " + m.err);
+  if (m.ok === "CAL" || m.ok === "CALRESET") { $("#cMsg").textContent = `Saved on the jig: factor ${(+m.cal).toFixed(4)}.`; Sound.pass(); }
+}
+function onEvent(m) {
+  if (m.ev === "ontarget" && !S.batch) Sound.beep(2400, 70, 0.03);
+  if (m.ev === "btn" && m.b === "ok" && S.batch && S.batch.cfg.mode === "ok") recordUnit();
+  if (m.ev === "placed") onPlaced();
+  if (m.ev === "removed") onRemoved();
+}
+
+/* ---------------- Window stats ---------------- */
+function windowStats(ms) {
+  const t = now(), pts = S.hist.filter(p => t - p.t <= ms).map(p => p.v);
+  if (!pts.length) return null;
+  const mean = pts.reduce((a, b) => a + b, 0) / pts.length;
+  const sd = Math.sqrt(pts.reduce((a, b) => a + (b - mean) ** 2, 0) / pts.length);
+  return { mean, sd, min: Math.min(...pts), max: Math.max(...pts), pp: Math.max(...pts) - Math.min(...pts), n: pts.length };
+}
+
+/* ---------------- Batch engine ---------------- */
+function batchCfg() {
+  return {
+    name: $("#bName").value.trim() || `${$("#bType").value} @ ${(+$("#bTarget").value).toFixed(2)} V`,
+    type: $("#bType").value, qty: Math.max(1, +$("#bQty").value | 0), target: +$("#bTarget").value,
+    tol: Math.max(0.01, +$("#bTol").value), rip: +$("#bRip").value, hold: Math.max(0.5, +$("#bHold").value),
+    mode: $("#bMode").value, op: $("#bOp").value.trim(),
+  };
+}
+function startBatch() {
+  const cfg = batchCfg();
+  if (!(cfg.target >= 1 && cfg.target <= 27)) { toast("Target must be between 1 and 27 V."); return; }
+  const id = "B" + new Date().toISOString().slice(2, 10).replace(/-/g, "") + "-" + String(S.batches.length + 1).padStart(2, "0");
+  S.batch = { id, cfg, started: Date.now(), finished: null, fw: S.info?.ver || "?", jig: S.link?.name, cal: S.st?.cal, units: [] };
+  S.batches.unshift(S.batch); saveBatches(); S.selBatch = S.batch.id;
+  S.link.send("TARGET " + cfg.target.toFixed(2));
+  $("#tInput").value = cfg.target.toFixed(2);
+  S.unit = { state: S.st?.present ? "tuning" : "waiting", placedAt: now(), stableSince: 0 };
+  $("#btnStart").disabled = true; $("#btnStop").disabled = false;
+  Sound.beep(1200, 80);
+  renderBatch(); renderReports();
+}
+function finishBatch(silent) {
+  if (!S.batch) return;
+  S.batch.finished = Date.now(); saveBatches();
+  const b = S.batch; S.batch = null; S.unit = { state: "idle" };
+  $("#btnStop").disabled = true; setConnUi();
+  if (!silent) { toast(`Batch ${b.id} finished: ${b.units.filter(u => u.pass).length}/${b.units.length} passed.`, 4000); }
+  S.selBatch = b.id; renderBatch(); renderReports();
+}
+function onPlaced() { if (S.batch && S.unit.state !== "recorded") S.unit = { state: "tuning", placedAt: now(), stableSince: 0 }; }
+function onRemoved() {
+  if (!S.batch) return;
+  if (S.unit.state === "recorded") {
+    if (S.batch.units.length >= S.batch.cfg.qty) { finishBatch(); return; }
+  }
+  S.unit = { state: "waiting" };
+}
+function inTol(v) { return Math.abs(v - S.batch.cfg.target) <= S.batch.cfg.tol; }
+function batchTick() {
+  if (!S.batch || !S.st) return;
+  const u = S.unit, st = S.st, c = S.batch.cfg;
+  if (u.state === "waiting" && st.present) onPlaced();
+  if (u.state === "tuning" && !st.present) { S.unit = { state: "waiting" }; return; }
+  if (u.state !== "tuning") return;
+  const w = windowStats(500);
+  const ok = w && inTol(w.mean) && w.pp <= c.rip + c.tol && !st.over;
+  if (ok) { if (!u.stableSince) u.stableSince = now(); } else u.stableSince = 0;
+  if (c.mode === "auto" && u.stableSince && now() - u.stableSince >= c.hold * 1000) recordUnit();
+}
+function recordUnit(dud = false) {
+  if (!S.batch || !S.st) return;
+  const u = S.unit;
+  if (u.state === "recorded" || u.state === "waiting" && !dud) { toast("Put a module on the pins first."); return; }
+  const c = S.batch.cfg, w = windowStats(1000) || { mean: S.st.vout, pp: 0, sd: 0 };
+  const err = w.mean - c.target;
+  const reasons = [];
+  if (dud) reasons.push("marked dud");
+  if (Math.abs(err) > c.tol) reasons.push("out of tolerance");
+  if (w.pp > c.rip + c.tol) reasons.push("ripple");
+  if (S.st.over) reasons.push("over range");
+  const n = S.batch.units.length + 1;
+  const rec = {
+    n, unit: `${S.batch.id}-${String(n).padStart(3, "0")}`, at: Date.now(), vout: +w.mean.toFixed(3), err: +err.toFixed(3),
+    pp: +w.pp.toFixed(3), sd: +w.sd.toFixed(4), tune: u.placedAt ? +((now() - u.placedAt) / 1000).toFixed(1) : null,
+    vbat: +(+S.st.vbat).toFixed(2), pass: reasons.length === 0, why: reasons.join(", "),
+  };
+  S.batch.units.push(rec); saveBatches();
+  S.unit = { state: "recorded", rec };
+  rec.pass ? Sound.pass() : Sound.fail();
+  S.link?.send(rec.pass ? "BEEP 2600 60" : "BEEP 500 250");
+  renderBatch(); renderReports();
+}
+function undoLast() {
+  if (!S.batch || !S.batch.units.length) return;
+  const r = S.batch.units.pop(); saveBatches(); toast(`Removed ${r.unit}.`);
+  S.unit = { state: S.st?.present ? "tuning" : "waiting", placedAt: now() };
+  renderBatch(); renderReports();
+}
+function summary(b) {
+  const u = b.units, pass = u.filter(x => x.pass), tunes = pass.map(x => x.tune).filter(x => x != null);
+  const end = b.finished || Date.now(), hrs = (end - b.started) / 3.6e6;
+  const errs = pass.map(x => x.err);
+  const mean = errs.length ? errs.reduce((a, c) => a + c, 0) / errs.length : null;
+  const sd = errs.length > 1 ? Math.sqrt(errs.reduce((a, c) => a + (c - mean) ** 2, 0) / (errs.length - 1)) : null;
+  return { n: u.length, pass: pass.length, fail: u.length - pass.length, yield: u.length ? pass.length / u.length : null,
+    tune: tunes.length ? tunes.reduce((a, c) => a + c, 0) / tunes.length : null, rate: u.length && hrs > 0.002 ? u.length / hrs : null, mean, sd };
+}
+
+/* ---------------- Rendering: live ---------------- */
+const G = { cx: 200, cy: 185, r: 155, a0: -200, a1: 20 };
+const polar = (deg, r = G.r) => { const a = deg * Math.PI / 180; return [G.cx + r * Math.cos(a), G.cy + r * Math.sin(a)]; };
+const arcPath = (d0, d1, r = G.r) => { const [x0, y0] = polar(d0, r), [x1, y1] = polar(d1, r); return `M${x0} ${y0} A${r} ${r} 0 ${d1 - d0 > 180 ? 1 : 0} 1 ${x1} ${y1}`; };
+$("#gArc").setAttribute("d", arcPath(G.a0, G.a1));
+let tickSpan = null;
+function drawGauge(target, v, tol) {
+  // The dial is centred on the target and spans ±span, so small errors are easy to see.
+  const span = Math.max(0.25, Math.min(3, target * 0.1));
+  if (span !== tickSpan) {
+    tickSpan = span; let h = "";
+    for (let i = 0; i <= 10; i++) {
+      const d = G.a0 + (G.a1 - G.a0) * i / 10, [x0, y0] = polar(d, G.r - 16), [x1, y1] = polar(d, G.r - (i % 5 ? 24 : 32));
+      h += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${i === 5 ? "#ffb020" : "#3a4554"}" stroke-width="${i % 5 ? 1.5 : 2.5}"/>`;
+    }
+    $("#gTicks").innerHTML = h;
+    $("#gLo").textContent = "−" + span.toFixed(2); $("#gHi").textContent = "+" + span.toFixed(2);
+  }
+  const map = x => G.a0 + (G.a1 - G.a0) * (Math.max(-1, Math.min(1, x / span)) + 1) / 2;
+  $("#gBand").setAttribute("d", arcPath(map(-tol), map(tol)));
+  const ang = v == null ? G.a0 : map(v - target), [nx, ny] = polar(ang, G.r - 40);
+  const n = $("#gNeedle"); n.setAttribute("x2", nx); n.setAttribute("y2", ny);
+  n.setAttribute("stroke", v != null && Math.abs(v - target) <= tol ? "#3ddc84" : "#ffb020");
+}
+
+const chart = { el: $("#chart") };
+function sizeCanvas(c) { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1; if (c.width !== r.width * d || c.height !== r.height * d) { c.width = r.width * d; c.height = r.height * d; } const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); return [x, r.width, r.height]; }
+function drawChart() {
+  const [x, W, H] = sizeCanvas(chart.el); x.clearRect(0, 0, W, H);
+  const win = +$("#winSel").value * 1000, t1 = now(), t0 = t1 - win;
+  const pts = S.hist.filter(p => p.t >= t0);
+  const target = S.st?.target ?? +$("#tInput").value, tol = S.batch?.cfg.tol ?? S.info?.tol ?? 0.05;
+  let lo = target - 0.5, hi = target + 0.5;
+  for (const p of pts) { lo = Math.min(lo, p.v); hi = Math.max(hi, p.v); }
+  const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+  const L = 52, R = 10, T = 10, B = 24, X = t => L + (t - t0) / win * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  // grid
+  x.font = "11px Consolas,monospace"; x.fillStyle = "#5b6573"; x.strokeStyle = "#232a33"; x.lineWidth = 1;
+  const step = niceStep((hi - lo) / 5);
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { const y = Y(v); x.beginPath(); x.moveTo(L, y); x.lineTo(W - R, y); x.stroke(); x.fillText(v.toFixed(step < 0.1 ? 2 : 1), 6, y + 4); }
+  for (let s = 0; s <= win / 1000; s += win > 60000 ? 20 : win > 20000 ? 5 : 2) { const xx = X(t1 - s * 1000); x.fillText(s ? `-${s}s` : "now", xx - 12, H - 6); }
+  // tolerance band + target
+  x.fillStyle = "#3ddc8422"; x.fillRect(L, Y(target + tol), W - L - R, Y(target - tol) - Y(target + tol));
+  x.strokeStyle = "#ffb020"; x.setLineDash([5, 5]); x.beginPath(); x.moveTo(L, Y(target)); x.lineTo(W - R, Y(target)); x.stroke(); x.setLineDash([]);
+  if (pts.length > 1) {
+    const grad = x.createLinearGradient(0, T, 0, H - B); grad.addColorStop(0, "#4cc9f044"); grad.addColorStop(1, "#4cc9f000");
+    x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(X(p.t), Y(p.v)) : x.moveTo(X(p.t), Y(p.v)));
+    x.lineWidth = 2; x.strokeStyle = "#4cc9f0"; x.lineJoin = "round"; x.stroke();
+    x.lineTo(X(pts.at(-1).t), H - B); x.lineTo(X(pts[0].t), H - B); x.closePath(); x.fillStyle = grad; x.fill();
+    const lp = pts.at(-1); x.fillStyle = "#4cc9f0"; x.beginPath(); x.arc(X(lp.t), Y(lp.v), 3.5, 0, 7); x.fill();
+  } else { x.fillStyle = "#5b6573"; x.font = "13px Segoe UI,sans-serif"; x.fillText("Waiting for data…", L + 12, T + 24); }
+}
+function niceStep(r) { const p = 10 ** Math.floor(Math.log10(r)), m = r / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
+
+function renderLive() {
+  const st = S.st, tol = S.batch?.cfg.tol ?? S.info?.tol ?? 0.05;
+  const target = st?.target ?? +$("#tInput").value;
+  const present = st && st.present && !st.over;
+  $("#readout").innerHTML = (st ? (st.over ? "OVER" : present ? fmt(st.vout) : "--.--") : "--.--") + '<span class="u">V</span>';
+  drawGauge(target, present ? st.vout : null, tol);
+  const h = $("#hint");
+  if (!st) { h.className = "hint none"; h.textContent = S.link ? "Waiting for the jig…" : "Connect the jig or try Demo mode"; }
+  else if (st.over) { h.className = "hint down"; h.textContent = "▼ Over range: turn the pot down"; }
+  else if (!st.present) { h.className = "hint none"; h.textContent = "No module on the pins"; }
+  else {
+    const d = target - st.vout;
+    if (Math.abs(d) <= tol) { h.className = "hint on"; h.textContent = "● On target"; }
+    else if (d > 0) { h.className = "hint up"; h.textContent = `▲ Raise ${d.toFixed(2)} V`; }
+    else { h.className = "hint down"; h.textContent = `▼ Lower ${(-d).toFixed(2)} V`; }
+  }
+  $("#sTarget").textContent = st ? fmt(st.target) + " V" : "-";
+  $("#sErr").textContent = present ? sgn(st.vout - st.target) : "-";
+  $("#sRaw").textContent = st ? fmt(st.raw, 3) : "-";
+  $("#sCal").textContent = st ? fmt(st.cal, 4) : "-";
+  $("#sAdc").textContent = st ? st.mvOut + " mV" : "-";
+  const w = windowStats(1000);
+  $("#stMean").textContent = w && present ? fmt(w.mean, 3) : "-";
+  $("#stPP").textContent = w && present ? fmt(w.pp * 1000, 0) + " mV" : "-";
+  $("#stSd").textContent = w && present ? fmt(w.sd * 1000, 1) + " mV" : "-";
+  $("#stMM").textContent = w && present ? `${fmt(w.min)}/${fmt(w.max)}` : "-";
+  $("#stRate").textContent = S.link ? S.lineTimes.length : "-";
+  const stable = present && w && Math.abs(w.mean - target) <= tol && w.pp <= 0.2;
+  const chip = $("#stableChip"); chip.className = "r stable-chip" + (stable ? " yes" : ""); chip.textContent = !present ? "-" : stable ? "stable" : "settling";
+  if (st) {
+    const pct = Math.max(0, Math.min(1, (st.vbat - 3.3) / (4.2 - 3.3)));
+    $("#battFill").style.width = pct * 100 + "%"; $("#battFill").style.background = st.vbat < 3.4 ? "var(--red)" : pct < 0.3 ? "var(--amber)" : "var(--green)";
+    $("#battText").textContent = fmt(st.vbat) + " V";
+  }
+  drawChart();
+}
+
+/* ---------------- Rendering: batch ---------------- */
+function renderBatch() {
+  const b = S.batch || S.batches.find(x => x.id === S.selBatch && x.finished && Date.now() - x.finished < 6e5);
+  const stage = $("#stage"), st = S.st;
+  let cls = "stage", lab = "No batch running", unit = "", big = "--.--", msg = "Set up a batch on the left, then press Start.", prog = 0;
+  if (S.batch) {
+    const c = S.batch.cfg, n = S.batch.units.length, u = S.unit;
+    unit = `Unit ${n + (u.state === "recorded" ? 0 : 1)} of ${c.qty} · target ${c.target.toFixed(2)} ± ${c.tol.toFixed(2)} V`;
+    big = st && st.present ? fmt(st.vout) : "--.--";
+    if (u.state === "waiting") { lab = "Place module"; msg = "Put the next module on the pogo pins."; }
+    else if (u.state === "tuning") {
+      const d = c.target - (st?.vout ?? 0);
+      lab = "Tune"; msg = Math.abs(d) <= c.tol ? (c.mode === "auto" ? "Hold still…" : "On target: press OK on the jig or Space") : d > 0 ? `▲ Raise ${d.toFixed(2)} V` : `▼ Lower ${(-d).toFixed(2)} V`;
+      if (u.stableSince) { cls += " s-stable"; prog = Math.min(1, (now() - u.stableSince) / (c.hold * 1000)); }
+    } else if (u.state === "recorded") {
+      const r = u.rec; cls += r.pass ? " s-pass" : " s-fail"; lab = r.pass ? "Pass" : "Fail"; big = fmt(r.vout, 3);
+      msg = (r.pass ? `${r.unit} recorded. ` : `${r.unit}: ${r.why}. `) + (n >= c.qty ? "Last one! Lift it off to finish." : "Lift it off for the next one.");
+      prog = 1;
+    }
+  } else if (b) { lab = "Batch finished"; const s = summary(b); big = s.n ? Math.round(s.yield * 100) + "%" : "-"; msg = `${s.pass} passed, ${s.fail} failed. See Reports for the full report.`; }
+  stage.className = cls; $("#stLab").textContent = lab; $("#stUnit").textContent = unit; $("#stBig").textContent = big; $("#stMsg").textContent = msg; $("#stProg").style.width = prog * 100 + "%";
+  const show = S.batch || b;
+  const s = show ? summary(show) : null;
+  $("#kDone").textContent = show ? `${s.n}/${show.cfg.qty}` : "0/0";
+  $("#kYield").textContent = s?.yield != null ? Math.round(s.yield * 100) + "%" : "-";
+  $("#kTune").textContent = s?.tune != null ? s.tune.toFixed(1) + " s" : "-";
+  $("#kRate").textContent = s?.rate != null ? Math.round(s.rate) + "/h" : "-";
+  $("#kErr").textContent = s?.mean != null ? sgn(s.mean) : "-";
+  $("#bLabel").textContent = show ? `${show.id} · ${show.cfg.name}` : "";
+  const units = show ? show.units : [];
+  $("#bTable tbody").innerHTML = units.slice().reverse().map(r => `<tr><td>${r.n}</td><td>${r.unit}</td><td class="t">${new Date(r.at).toLocaleTimeString()}</td><td>${r.vout.toFixed(3)}</td><td>${sgn(r.err)}</td><td>${(r.pp * 1000).toFixed(0)} mV</td><td>${r.tune ?? "-"} s</td><td><span class="tag ${r.pass ? "pass" : "fail"}">${r.pass ? "PASS" : "FAIL"}</span> <span class="muted" style="font-family:var(--sans);font-size:12px">${r.why}</span></td></tr>`).join("");
+}
+
+/* ---------------- Rendering: reports ---------------- */
+function renderReports() {
+  $("#bList").innerHTML = S.batches.map(b => { const s = summary(b); return `<button class="bitem ${b.id === S.selBatch ? "sel" : ""}" data-id="${b.id}"><b>${esc(b.cfg.name)}</b>${b.finished ? "" : ' <span class="tag pass">live</span>'}<small class="mono">${b.id} · ${new Date(b.started).toLocaleDateString()} · ${s.pass}/${s.n} pass</small></button>`; }).join("") || '<p class="muted">Nothing yet.</p>';
+  const b = S.batches.find(x => x.id === S.selBatch) || S.batches[0];
+  $("#repEmpty").hidden = !!b; $("#repBody").hidden = !b;
+  if (!b) return;
+  S.selBatch = b.id;
+  const s = summary(b), c = b.cfg;
+  $("#rTitle").textContent = c.name;
+  $("#rSub").textContent = `${b.id} · ${c.type} · target ${c.target.toFixed(2)} ± ${c.tol.toFixed(2)} V · ${new Date(b.started).toLocaleString()}${c.op ? " · " + c.op : ""} · fw ${b.fw}`;
+  $("#rKpis").innerHTML = [["Units", `${s.n}/${c.qty}`], ["Yield", s.yield != null ? Math.round(s.yield * 100) + "%" : "-"], ["Mean error", s.mean != null ? sgn(s.mean) : "-"], ["Spread σ", s.sd != null ? (s.sd * 1000).toFixed(1) + " mV" : "-"], ["Avg tune", s.tune != null ? s.tune.toFixed(1) + " s" : "-"]].map(([k, v]) => `<div class="kpi"><span>${k}</span><b>${v}</b></div>`).join("");
+  $("#rTable tbody").innerHTML = b.units.map(r => `<tr><td>${r.n}</td><td>${r.unit}</td><td class="t">${new Date(r.at).toLocaleTimeString()}</td><td>${r.vout.toFixed(3)}</td><td>${sgn(r.err)}</td><td>${(r.pp * 1000).toFixed(0)} mV</td><td>${(r.sd * 1000).toFixed(1)} mV</td><td>${r.tune ?? "-"} s</td><td>${r.vbat.toFixed(2)}</td><td><span class="tag ${r.pass ? "pass" : "fail"}">${r.pass ? "PASS" : "FAIL"}</span> <span class="muted" style="font-family:var(--sans);font-size:12px">${r.why}</span></td></tr>`).join("");
+  drawHist(b);
+}
+function drawHist(b) {
+  const c = $("#hist"); if (!c.offsetParent) return;
+  const [x, W, H] = sizeCanvas(c); x.clearRect(0, 0, W, H);
+  const tol = b.cfg.tol, lim = Math.max(tol * 2, ...b.units.map(u => Math.abs(u.err))) * 1.05, bins = 24, cnt = new Array(bins).fill(0), passBin = new Array(bins).fill(0);
+  for (const u of b.units) { const i = Math.min(bins - 1, Math.max(0, Math.floor((u.err + lim) / (2 * lim) * bins))); cnt[i]++; if (u.pass) passBin[i]++; }
+  const mx = Math.max(1, ...cnt), L = 30, B = 22, bw = (W - L - 10) / bins, X = e => L + (e + lim) / (2 * lim) * (W - L - 10);
+  x.fillStyle = "#3ddc8414"; x.fillRect(X(-tol), 4, X(tol) - X(-tol), H - B - 4);
+  x.font = "11px Consolas,monospace";
+  for (let i = 0; i < bins; i++) {
+    const h = cnt[i] / mx * (H - B - 14), hp = passBin[i] / mx * (H - B - 14);
+    x.fillStyle = "#ff5d5d"; x.fillRect(L + i * bw + 2, H - B - h, bw - 4, h - hp);
+    x.fillStyle = "#3ddc84"; x.fillRect(L + i * bw + 2, H - B - hp, bw - 4, hp);
+  }
+  x.strokeStyle = "#ffb020"; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(X(0), 4); x.lineTo(X(0), H - B); x.stroke(); x.setLineDash([]);
+  x.fillStyle = "#5b6573";
+  for (const e of [-lim, -tol, 0, tol, lim]) x.fillText((e > 0 ? "+" : "") + (e * 1000).toFixed(0) + "mV", X(e) - 18, H - 6);
+  x.fillText(mx, 4, 16); x.fillText("0", 4, H - B);
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+function exportCsv(b) {
+  const head = "batch,unit,time,module,target_v,tolerance_v,vout_v,error_v,ripple_pp_v,noise_sd_v,tune_s,vbat_v,result,reason";
+  const rows = b.units.map(u => [b.id, u.unit, new Date(u.at).toISOString(), b.cfg.type, b.cfg.target, b.cfg.tol, u.vout, u.err, u.pp, u.sd, u.tune ?? "", u.vbat, u.pass ? "PASS" : "FAIL", `"${u.why}"`].join(","));
+  download(`${b.id}.csv`, [head, ...rows].join("\r\n"), "text/csv");
+}
+function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+function printReport(b) {
+  const s = summary(b), c = b.cfg;
+  $("#print").innerHTML = `<h1>${esc(c.name)}</h1>
+    <div>${b.id} · ${c.type} · target ${c.target.toFixed(2)} V ± ${c.tol.toFixed(2)} V · max ripple ${c.rip.toFixed(2)} V · ${new Date(b.started).toLocaleString()}${c.op ? " · operator " + esc(c.op) : ""} · firmware ${b.fw}</div>
+    <div class="sum"><div>Units<b>${s.n}</b></div><div>Passed<b>${s.pass}</b></div><div>Failed<b>${s.fail}</b></div><div>Yield<b>${s.yield != null ? Math.round(s.yield * 100) + "%" : "-"}</b></div><div>Mean error<b>${s.mean != null ? sgn(s.mean) + " V" : "-"}</b></div><div>Spread σ<b>${s.sd != null ? (s.sd * 1000).toFixed(1) + " mV" : "-"}</b></div></div>
+    <table><thead><tr><th>Unit</th><th>Time</th><th>Vout (V)</th><th>Error</th><th>Ripple</th><th>Tune</th><th>Result</th></tr></thead><tbody>
+    ${b.units.map(u => `<tr><td>${u.unit}</td><td>${new Date(u.at).toLocaleTimeString()}</td><td>${u.vout.toFixed(3)}</td><td>${sgn(u.err)}</td><td>${(u.pp * 1000).toFixed(0)} mV</td><td>${u.tune ?? "-"} s</td><td><span class="tag ${u.pass ? "pass" : "fail"}">${u.pass ? "PASS" : "FAIL"}</span> ${u.why}</td></tr>`).join("")}</tbody></table>
+    <div class="labels">${b.units.filter(u => u.pass).map(u => `<div class="label"><b>${u.vout.toFixed(2)} V</b><br>${c.type}<br>${u.unit}<br>${new Date(u.at).toLocaleDateString()}</div>`).join("")}</div>`;
+  window.print();
+}
+
+/* ---------------- Calibration ---------------- */
+function renderCal() {
+  const st = S.st;
+  $("#cRaw").value = st ? st.raw.toFixed(3) : "";
+  const m = parseFloat($("#cMeter").value);
+  const f = st && st.raw >= 1 && m > 0 ? m / st.raw : null;
+  $("#cFactor").value = f ? f.toFixed(4) : "";
+  $("#btnCalApply").disabled = !S.link || !f || f < 0.8 || f > 1.2;
+  if (!$("#cMsg").dataset.fixed) $("#cMsg").textContent = !st ? "" : st.raw < 1 ? "The jig needs at least 1 V on the pins to calibrate." : f && (f < 0.8 || f > 1.2) ? "That's more than 20% off. Check the meter reading and the probe position." : "";
+  const i = S.info, rows = [
+    ["Firmware", i ? `${i.fw} v${i.ver}` : "-"], ["Board", i?.board ?? "-"], ["Link", S.link ? `${S.link.name}, ${S.lineTimes.length} lines/s` : "-"],
+    ["Battery", st ? `${fmt(st.vbat)} V ${st.vbat < (i?.lowBatt ?? 3.4) ? "(LOW: charge it)" : ""}` : "-"],
+    ["Battery ADC", st ? st.mvBat + " mV (÷2 divider)" : "-"], ["Output ADC", st ? st.mvOut + " mV (÷" + (i?.ratio ?? 11) + " divider)" : "-"],
+    ["Cal factor", st ? fmt(st.cal, 4) : "-"], ["Measures up to", i ? i.vmax.toFixed(1) + " V" : "-"], ["On-target window", i ? "± " + i.tol.toFixed(2) + " V" : "-"], ["Uptime", st ? (st.ms / 1000).toFixed(0) + " s" : "-"],
+  ];
+  $("#health tbody").innerHTML = rows.map(([k, v]) => `<tr><td class="t muted">${k}</td><td>${v}</td></tr>`).join("");
+}
+
+/* ---------------- Console ---------------- */
+function logc(text, cls = "") {
+  const c = $("#console"), d = document.createElement("div"); d.className = cls;
+  d.textContent = `${new Date().toLocaleTimeString()}  ${text}`; c.appendChild(d);
+  while (c.childElementCount > 600) c.firstChild.remove();
+  if (c.scrollHeight - c.scrollTop - c.clientHeight < 80) c.scrollTop = c.scrollHeight;
+}
+async function sendCmd(cmd) { if (!S.link || !cmd) return; logc("> " + cmd, "tx"); await S.link.send(cmd); }
+
+/* ---------------- Main loop + wiring ---------------- */
+let view = "live";
+function render() {
+  if (view === "live") renderLive();
+  if (view === "batch") renderBatch();
+  if (view === "cal") renderCal();
+}
+(function frame() { render(); requestAnimationFrame(frame); })();
+setInterval(() => { if (S.link && S.lastSeen !== S.hist.length) S.lastSeen = S.hist.length; }, 1000);
+
+function showView(v) {
+  view = v;
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.v === v));
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("active", s.id === "v-" + v));
+  if (v === "reports") renderReports();
+}
+$("#tabs").onclick = e => { const b = e.target.closest("button"); if (b) showView(b.dataset.v); };
+$("#btnConnect").onclick = () => S.link?.name === "Demo" ? S.link.close().then(() => connect(false)) : connect(false);
+$("#btnDemo").onclick = () => S.link?.name === "Demo" ? S.link.close() : connect(true);
+const PRESETS = [3.3, 5, 9, 12, 15, 19, 24];
+$("#presets").innerHTML = PRESETS.map(v => `<button data-v="${v}">${v}</button>`).join("");
+$("#presets").onclick = e => { const b = e.target.closest("button"); if (!b) return; $("#tInput").value = (+b.dataset.v).toFixed(2); if (S.link) sendCmd("TARGET " + b.dataset.v); };
+$("#btnSetT").onclick = () => sendCmd("TARGET " + (+$("#tInput").value).toFixed(2));
+$("#tInput").onkeydown = e => { if (e.key === "Enter") $("#btnSetT").click(); };
+$("#btnSaveT").onclick = async () => { await sendCmd("TARGET " + (+$("#tInput").value).toFixed(2)); await sendCmd("SAVE"); toast("Target saved on the jig."); };
+$("#btnBeep").onclick = () => sendCmd("BEEP 2400 120");
+$("#btnSnap").onclick = () => { const w = windowStats(1000); if (!w) return; const t = `${new Date().toLocaleTimeString()}  ${w.mean.toFixed(3)} V  (p-p ${(w.pp * 1000).toFixed(0)} mV)`; navigator.clipboard?.writeText(t); toast("Copied: " + t); logc("snapshot " + t, "ok"); };
+$("#btnStart").onclick = startBatch;
+$("#btnStop").onclick = () => finishBatch();
+$("#bList").onclick = e => { const b = e.target.closest(".bitem"); if (b) { S.selBatch = b.dataset.id; renderReports(); } };
+const selB = () => S.batches.find(x => x.id === S.selBatch);
+$("#btnCsv").onclick = () => selB() && exportCsv(selB());
+$("#btnJson").onclick = () => selB() && download(`${selB().id}.json`, JSON.stringify(selB(), null, 2), "application/json");
+$("#btnPrint").onclick = () => selB() && printReport(selB());
+$("#btnDel").onclick = () => { const b = selB(); if (!b || !confirm(`Delete batch ${b.id} (${b.units.length} units)? This can't be undone.`)) return; if (S.batch === b) finishBatch(true); S.batches = S.batches.filter(x => x !== b); S.selBatch = null; saveBatches(); renderReports(); };
+$("#btnImport").onclick = () => $("#fileIn").click();
+$("#fileIn").onchange = async e => { try { const b = JSON.parse(await e.target.files[0].text()); if (!b.id || !b.units) throw 0; S.batches = S.batches.filter(x => x.id !== b.id); S.batches.unshift(b); saveBatches(); S.selBatch = b.id; renderReports(); toast("Imported " + b.id); } catch { toast("That isn't a Jig Studio batch file."); } e.target.value = ""; };
+$("#cMeter").oninput = () => { delete $("#cMsg").dataset.fixed; };
+$("#btnCalApply").onclick = () => sendCmd("CAL " + $("#cFactor").value);
+$("#btnCalReset").onclick = () => confirm("Set the jig's calibration factor back to 1.000?") && sendCmd("CALRESET");
+$("#btnSend").onclick = () => { sendCmd($("#cmdIn").value.trim()); $("#cmdIn").value = ""; };
+$("#cmdIn").onkeydown = e => { if (e.key === "Enter") $("#btnSend").click(); };
+$("#btnClear").onclick = () => $("#console").innerHTML = "";
+$("#winSel").onchange = drawChart;
+$("#potSlider").oninput = e => { if (S.link?.name === "Demo") S.link.pot = e.target.value / 1000; };
+$("#btnSimPlace").onclick = () => { if (S.link?.name !== "Demo") return; S.link.place(!S.link.present); syncSim(); };
+function syncSim() { const L = S.link; if (L?.name !== "Demo") return; $("#btnSimPlace").textContent = L.present ? "Remove module" : "Place module"; $("#potSlider").value = L.pot * 1000; $("#simType").textContent = L.present ? `simulated module #${L.type}` : ""; }
+setInterval(syncSim, 300);
+
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input,select,textarea")) return;
+  if (/^[1-5]$/.test(e.key)) showView(["live", "batch", "reports", "cal", "console"][e.key - 1]);
+  if (e.key === " " && S.batch) { e.preventDefault(); recordUnit(); }
+  if ((e.key === "f" || e.key === "F") && S.batch) recordUnit(true);
+  if ((e.key === "u" || e.key === "U") && S.batch) undoLast();
+  if (S.link?.name === "Demo") {
+    const L = S.link, st = e.shiftKey ? 0.01 : 0.002;
+    if (e.key === "ArrowRight") { L.pot = Math.min(1, L.pot + st); e.preventDefault(); }
+    if (e.key === "ArrowLeft") { L.pot = Math.max(0, L.pot - st); e.preventDefault(); }
+    if (e.key === "m" || e.key === "M") L.place(!L.present);
+    syncSim();
+  }
+});
+navigator.serial?.addEventListener("disconnect", () => S.link?.name === "USB" && S.link.close());
+// Resume a batch that was running when the page closed.
+const openBatch = S.batches.find(b => !b.finished);
+if (openBatch) { S.batch = openBatch; S.selBatch = openBatch.id; S.unit = { state: "waiting" }; $("#btnStop").disabled = false; toast(`Resumed batch ${openBatch.id}. Connect the jig to carry on.`, 4000); }
+setConnUi(); renderReports(); renderBatch();
+</script>
+</body>
+</html>
